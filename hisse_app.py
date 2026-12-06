@@ -85,10 +85,10 @@ def yearly_score(monthly):
 
 
 def label(x):
-    if x >= 0.5: return "GÜÇLÜ AL", "green"
-    if x >= 0.2: return "AL", "green"
-    if x <= -0.5: return "GÜÇLÜ SAT", "red"
-    if x <= -0.2: return "SAT", "red"
+    if x >= 0.4: return "GÜÇLÜ AL", "green"
+    if x >= 0.15: return "AL", "green"
+    if x <= -0.4: return "GÜÇLÜ SAT", "red"
+    if x <= -0.15: return "SAT", "red"
     return "BEKLE", "orange"
 
 
@@ -124,9 +124,13 @@ for t in [x.strip().upper() for x in raw.split(",") if x.strip()]:
         sig, color = label(total)
         # Zaman dilimleri çelişiyorsa temkinli ol
         signs = [1 if res[n][0] > 0 else -1 if res[n][0] < 0 else 0 for n in res]
-        agree = max(signs.count(1), signs.count(-1)) / len(signs)
-        if agree < 0.6 and sig != "BEKLE":
+        pos, neg = signs.count(1), signs.count(-1)
+        agree = max(pos, neg) / len(signs)
+        if pos >= 2 and neg >= 2 and sig != "BEKLE":
             sig, color = "BEKLE (zaman dilimleri çelişiyor)", "orange"
+        elif sig == "BEKLE":
+            sig += (" (hafif yükseliş eğilimi)" if total > 0.05 else
+                    " (hafif düşüş eğilimi)" if total < -0.05 else " (net yön yok)")
         d = data["Günlük"]
         p, atr = d["Close"].iloc[-1], d["ATR"].iloc[-1]
 
@@ -135,7 +139,7 @@ for t in [x.strip().upper() for x in raw.split(",") if x.strip()]:
         c1.metric("Son fiyat", f"{p:.2f} ₺", f"{(p / d['Close'].iloc[-2] - 1) * 100:.2f}%")
         c2.markdown(f"### :{color}[{sig}]")
         c3, c4 = st.columns(2)
-        c3.metric("Zaman dilimi uyumu", f"%{agree * 100:.0f}")
+        c3.metric("Uyum / Bileşik skor", f"%{agree * 100:.0f} / {total:+.2f}")
         c4.metric("Stop / Hedef", f"{p - 2 * atr:.2f} / {p + 3 * atr:.2f}")
         st.dataframe(pd.DataFrame({n: {"Skor (-5..5)": res[n][0],
                                        "Gerekçe": "; ".join(res[n][1])} for n in res}).T,
